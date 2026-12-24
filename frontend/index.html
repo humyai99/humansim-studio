@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HumanSim Studio Local — ระบบจำลองพฤติกรรมมนุษย์บนเครื่องผู้ใช้</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <!-- Top Header -->
+    <header class="card pad">
+      <div class="row-between">
+        <div class="brand">
+          <div class="brand-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="8" r="4"></circle>
+              <path d="M5 20a7 7 0 0 1 14 0"></path>
+              <path d="M18 5l2-2m0 0h-3m3 0v3"></path>
+            </svg>
+          </div>
+          <div>
+            <h1>HumanSim Studio <span class="badge badge-success" style="font-size:11px;vertical-align:middle;">100% On-Device</span></h1>
+            <p>ระบบจำลองพฤติกรรมมนุษย์และฝึกสอน AI องค์กร — รันบนเครื่องผู้ใช้ เก็บข้อมูลใน SQLite และต่อ Local LLM (Ollama / LM Studio)</p>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="subtle pad-sm row" style="padding:5px 10px;">
+            <span class="text-xs text-muted">ผู้ใช้งาน:</span>
+            <select id="globalPersonaSelect" class="select-inline"></select>
+          </div>
+          <div class="subtle pad-sm row" style="padding:5px 10px;">
+            <span class="text-xs text-muted">สถานการณ์:</span>
+            <select id="globalScenarioSelect" class="select-inline"></select>
+          </div>
+          <button id="btnOpenLlmModal" class="btn">
+            <span id="llmStatusDot">●</span>
+            <span id="llmStatusLabel">Local Engine</span>
+          </button>
+          <button id="btnThemeToggle" class="btn" title="สลับโหมดสว่าง/มืด">🌓 ธีม</button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="tabs" role="tablist">
+        <button data-tab="arena" class="tab-btn active">
+          <span>1. สนามจำลองและประเมิน AI</span>
+          <span id="badgeArenaTurns" class="badge badge-primary mono">0</span>
+        </button>
+        <button data-tab="cognitive" class="tab-btn">2. วงจรความคิดแบบคน</button>
+        <button data-tab="workflow" class="tab-btn">3. จำลอง Workflow &amp; UI</button>
+        <button data-tab="dataset" class="tab-btn">
+          <span>4. ชุดข้อมูลฝึกสอน (Dataset)</span>
+          <span id="badgeDatasetCount" class="badge badge-success mono">0</span>
+        </button>
+        <button data-tab="builder" class="tab-btn">5. ตั้งค่า Persona &amp; SOP</button>
+      </nav>
+    </header>
+
+    <!-- ==================== TAB 1: ARENA ==================== -->
+    <section id="tab-arena" class="stack">
+      <div class="card pad row-between">
+        <div class="row">
+          <div class="seg-group">
+            <button data-aimode="ab" class="seg-btn ai-mode-btn active">เทียบ A/B พร้อมกัน</button>
+            <button data-aimode="cognitive" class="seg-btn ai-mode-btn">AI v2 (คล้ายคน)</button>
+            <button data-aimode="scripted" class="seg-btn ai-mode-btn">AI v1 (Scripted)</button>
+          </div>
+          <button id="btnAutoRun" class="btn btn-primary">▶ จำลองอัตโนมัติ (4 รอบ)</button>
+          <button id="btnStepTurn" class="btn">⏭ เดินทีละ 1 รอบ</button>
+          <button id="btnResetArena" class="btn">↺ เริ่มใหม่</button>
+        </div>
+
+        <div class="row">
+          <span class="text-xs text-muted">แทรกพฤติกรรมคน:</span>
+          <button data-inject="change_mind" class="btn inject-btn">เปลี่ยนใจกลางคัน</button>
+          <button data-inject="escalate" class="btn inject-btn">เร่งด่วน/หงุดหงิด</button>
+          <button data-inject="typo_ambiguous" class="btn inject-btn">พิมพ์ผิด/กำกวม</button>
+          <button data-inject="policy_push" class="btn inject-btn">ขอลัดขั้นตอน SOP</button>
+        </div>
+      </div>
+
+      <div class="grid-12">
+        <!-- Left 7 -->
+        <div class="col-7 stack">
+          <div class="card pad stack-sm">
+            <div class="row-between">
+              <div class="row">
+                <strong id="arenaPersonaName"></strong>
+                <span id="arenaPersonaRole" class="badge badge-neutral"></span>
+              </div>
+              <span id="arenaTurnStatus" class="text-xs text-muted mono">รอบที่ 0 / 6</span>
+            </div>
+            <div id="arenaHiddenGoal" class="text-xs text-muted"></div>
+            <div class="grid-3">
+              <div class="subtle pad-sm">
+                <div class="row-between text-xs"><span class="text-muted">ความหงุดหงิด</span><strong id="meterFrustrationVal" class="mono">0%</strong></div>
+                <div class="bar-track"><div id="meterFrustrationBar" class="bar-fill" style="width:0%;background:var(--error);"></div></div>
+              </div>
+              <div class="subtle pad-sm">
+                <div class="row-between text-xs"><span class="text-muted">ความเชื่อใจ AI</span><strong id="meterTrustVal" class="mono">0%</strong></div>
+                <div class="bar-track"><div id="meterTrustBar" class="bar-fill" style="width:0%;background:var(--success);"></div></div>
+              </div>
+              <div class="subtle pad-sm">
+                <div class="row-between text-xs"><span class="text-muted">ความลังเล/สับสน</span><strong id="meterHesitationVal" class="mono">0%</strong></div>
+                <div class="bar-track"><div id="meterHesitationBar" class="bar-fill" style="width:0%;background:var(--warning);"></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card pad stack">
+            <div class="row-between" style="border-bottom:1px solid var(--border);padding-bottom:8px;">
+              <h2>บันทึกการโต้ตอบจำลอง (Simulation Transcript)</h2>
+              <span class="text-xs text-muted">คลิกที่รอบเพื่อเจาะลึกวงจรความคิด</span>
+            </div>
+            <div id="arenaTranscript" class="stack scroll-box" style="min-height:260px;"></div>
+            <form id="customHumanForm" class="row" style="border-top:1px solid var(--border);padding-top:10px;flex-wrap:nowrap;">
+              <input id="customHumanInput" type="text" class="input" placeholder="ลองพิมพ์ข้อความแทรกในฐานะคนจำลองเอง..." />
+              <button type="submit" class="btn btn-primary" style="flex-shrink:0;">ส่งทดสอบ</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Right 5 -->
+        <div class="col-5 stack">
+          <div class="card pad stack">
+            <div class="row-between">
+              <h2>ผลประเมินความคล้ายคน (Human-Likeness)</h2>
+              <button id="btnSaveEpisodeDataset" class="btn">+ บันทึกลง SQLite</button>
+            </div>
+            <div id="scoreSummaryCards" class="grid-2"></div>
+            <div class="subtle pad-sm">
+              <div class="row-between text-xs" style="margin-bottom:4px;">
+                <strong>เรดาร์ประเมิน 5 มิติ</strong>
+                <div class="row text-xs">
+                  <span><span style="color:var(--chart-1);">●</span> AI v2 คล้ายคน</span>
+                  <span id="legendScripted"><span style="color:var(--chart-4);">●</span> AI v1 Scripted</span>
+                </div>
+              </div>
+              <canvas id="radarCanvas" width="380" height="235" style="width:100%;height:auto;display:block;"></canvas>
+            </div>
+            <div class="subtle pad-sm">
+              <div class="row-between text-xs" style="margin-bottom:4px;">
+                <strong>แนวโน้มอารมณ์และความเชื่อใจรายรอบ</strong>
+                <div class="row text-xs">
+                  <span><span style="color:var(--success);">●</span> ความเชื่อใจ</span>
+                  <span><span style="color:var(--error);">●</span> ความหงุดหงิด</span>
+                </div>
+              </div>
+              <canvas id="emotionCanvas" width="380" height="145" style="width:100%;height:auto;display:block;"></canvas>
+            </div>
+          </div>
+
+          <div class="card pad stack-sm">
+            <h3>บทวิเคราะห์จุดที่ยังดู “เป็นหุ่นยนต์” และข้อเสนอปรับปรุง</h3>
+            <div id="arenaDiagnostics" class="stack-sm text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: COGNITIVE LOOP ==================== -->
+    <section id="tab-cognitive" class="hidden">
+      <div class="grid-12">
+        <div class="col-4 stack">
+          <div class="card pad stack">
+            <div>
+              <h2>ตัวปรับจูนโครงสร้างความคิด AI</h2>
+              <p class="text-xs text-muted" style="margin:4px 0 0;">เปิด/ปิดโมดูลความคิดแบบมนุษย์แล้วบันทึกค่าลงเครื่องทันที</p>
+            </div>
+            <div class="stack-sm text-xs">
+              <label class="subtle check-row">
+                <div><strong>Empathy Calibration</strong><div class="text-muted">รับรู้อารมณ์และลดความตึงเครียดก่อนแจ้งเงื่อนไข</div></div>
+                <input id="cogEmpathy" type="checkbox" checked />
+              </label>
+              <label class="subtle check-row">
+                <div><strong>Episodic &amp; Working Memory</strong><div class="text-muted">จำข้อจำกัดและเป้าหมายแฝงจากรอบก่อนหน้า</div></div>
+                <input id="cogMemory" type="checkbox" checked />
+              </label>
+              <label class="subtle check-row">
+                <div><strong>Proactive Clarification</strong><div class="text-muted">ถามยืนยันสั้นๆ 1 ข้อเมื่อข้อมูลกำกวม</div></div>
+                <input id="cogClarify" type="checkbox" checked />
+              </label>
+              <label class="subtle check-row">
+                <div><strong>Flexible SOP Reasoning</strong><div class="text-muted">เสนอทางออกสำรองภายใต้กรอบ Audit แทนการปฏิเสธตรงๆ</div></div>
+                <input id="cogSopFlex" type="checkbox" checked />
+              </label>
+              <div class="subtle pad-sm stack-sm">
+                <div class="row-between"><strong>ระดับความละเอียดคำตอบ</strong><span id="cogVerbosityLabel" class="mono">60%</span></div>
+                <input id="cogVerbosity" type="range" min="20" max="100" value="60" />
+              </div>
+            </div>
+            <div class="row">
+              <button id="btnRecalcCognitive" class="btn btn-primary" style="flex:1;justify-content:center;">บันทึกและคำนวณใหม่</button>
+              <button id="btnPresetRobotic" class="btn">โหมดแข็งทื่อ</button>
+            </div>
+          </div>
+
+          <div class="card pad stack-sm">
+            <h3>เลือกรอบที่ต้องการตรวจสอบ</h3>
+            <div id="cogTurnList" class="stack-sm text-xs"></div>
+          </div>
+        </div>
+
+        <div class="col-8 card pad stack">
+          <div class="row-between" style="border-bottom:1px solid var(--border);padding-bottom:10px;">
+            <div>
+              <h2>กระบวนการคิด 5 ขั้นตอนของ AI (Human-Like Cognitive Loop)</h2>
+              <div id="cogInspectSubtitle" class="text-xs text-muted" style="margin-top:2px;"></div>
+            </div>
+            <span id="cogScoreBadge" class="badge badge-success mono"></span>
+          </div>
+          <div class="subtle pad-sm">
+            <div class="text-xs text-muted">ข้อความที่ได้รับจากผู้ใช้งานจำลอง:</div>
+            <div id="cogInputText" style="font-weight:600;margin-top:4px;"></div>
+          </div>
+          <div id="cogPipelineContainer" class="stack"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: WORKFLOW SANDBOX ==================== -->
+    <section id="tab-workflow" class="hidden stack">
+      <div class="card pad row-between">
+        <div class="row">
+          <button id="btnStartWfSim" class="btn btn-primary">▶ เริ่มจำลองคนใช้งานระบบ</button>
+          <button id="btnResetWfSim" class="btn">↺ รีเซ็ตฟอร์ม</button>
+          <label class="subtle row text-xs" style="padding:6px 10px;cursor:pointer;">
+            <input id="wfCopilotToggle" type="checkbox" checked />
+            <strong>เปิด AI Copilot ช่วยเหลือแบบรู้ใจคน</strong>
+          </label>
+        </div>
+        <div class="text-xs text-muted">
+          จำลองตามบุคลิก <strong id="wfPersonaBadge" style="color:var(--fg);"></strong> (ถนัดระบบ <span id="wfTechBadge" class="mono"></span>% · โอกาสพลาด <span id="wfErrBadge" class="mono"></span>%)
+        </div>
+      </div>
+
+      <div class="grid-12">
+        <div class="col-7 card pad wf-stage stack" id="wfStage">
+          <div id="simCursor" class="sim-cursor hidden" style="left:24px;top:24px;">
+            <div class="sim-cursor-ring"></div>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="var(--primary)" stroke="var(--primary-fg)" stroke-width="1.5">
+              <path d="M4 3l7 17 2.6-6.2L20 11 4 3z"></path>
+            </svg>
+          </div>
+
+          <div class="row-between" style="border-bottom:1px solid var(--border);padding-bottom:10px;">
+            <div>
+              <div class="text-xs text-muted">Enterprise Portal Sandbox (สนามจำลองพฤติกรรม UI)</div>
+              <h2 id="wfFormTitle">ระบบคำขอและอนุมัติงานองค์กร</h2>
+            </div>
+            <span id="wfStepBadge" class="badge badge-neutral mono">พร้อมจำลอง</span>
+          </div>
+
+          <div class="grid-2 text-xs">
+            <div>
+              <label class="text-muted">รหัสอ้างอิงเอกสาร (REQ-XXXX)</label>
+              <input id="wfFieldDoc" type="text" readonly class="input mono" placeholder="เช่น REQ-2026" style="margin-top:4px;" />
+              <div id="wfErrDoc" class="hidden" style="color:var(--error);margin-top:4px;"></div>
+            </div>
+            <div>
+              <label class="text-muted">ประเภทคำขอตามระเบียบ SOP</label>
+              <select id="wfFieldCategory" disabled class="input" style="margin-top:4px;">
+                <option value="">-- เลือกประเภท --</option>
+                <option value="urgent_refund">ขอคืนเงิน / ยกเลิกสัญญาเร่งด่วน</option>
+                <option value="erp_incident">แจ้งระบบ ERP ขัดข้องก่อนปิดงบ</option>
+                <option value="fast_procurement">ขออนุมัติจัดซื้อด่วน (Fast-Track)</option>
+                <option value="contract_renewal">ปรับเงื่อนไขต่อสัญญาองค์กร</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid-2 text-xs">
+            <div>
+              <label class="text-muted">มูลค่า / งบประมาณ (บาท)</label>
+              <input id="wfFieldAmount" type="text" readonly class="input mono" placeholder="ระบุตัวเลขเท่านั้น" style="margin-top:4px;" />
+              <div id="wfErrAmount" class="hidden" style="color:var(--error);margin-top:4px;"></div>
+            </div>
+            <div>
+              <label class="text-muted">ระดับความเร่งด่วน</label>
+              <select id="wfFieldPriority" disabled class="input" style="margin-top:4px;">
+                <option value="normal">ปกติ (SLA 24 ชม.)</option>
+                <option value="high">ด่วนมาก (ต้องระบุเหตุผล)</option>
+                <option value="critical">วิกฤต (ส่งต่อผู้บริหารทันที)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="text-xs">
+            <label class="text-muted">รายละเอียดและเหตุผลประกอบ</label>
+            <textarea id="wfFieldReason" rows="2" readonly class="input" placeholder="อธิบายบริบทและผลกระทบ..." style="margin-top:4px;"></textarea>
+          </div>
+
+          <div id="wfCopilotBox" class="hidden pad-sm" style="border-radius:8px;border:1px solid var(--primary);background:color-mix(in srgb, var(--primary) 10%, transparent);">
+            <div class="row-between text-xs" style="margin-bottom:4px;">
+              <strong style="color:var(--primary);">✨ AI Copilot สังเกตพบความติดขัดและเข้าช่วยเหลือ</strong>
+              <span id="wfCopilotTag" class="mono text-muted"></span>
+            </div>
+            <div id="wfCopilotMessage" class="text-xs"></div>
+          </div>
+
+          <div class="row-between">
+            <div id="wfStatusNote" class="text-xs text-muted">กด “เริ่มจำลองคนใช้งานระบบ” เพื่อดูพฤติกรรมจริง</div>
+            <button id="wfSubmitBtn" type="button" class="btn btn-primary">ส่งคำขอเข้าระบบ</button>
+          </div>
+        </div>
+
+        <div class="col-5 stack">
+          <div class="card pad stack">
+            <h3>ตัวชี้วัดพฤติกรรมการใช้งาน (Behavioral Telemetry)</h3>
+            <div class="grid-2 text-xs">
+              <div class="subtle pad-sm"><div class="text-muted">ความผิดพลาด/พิมพ์ผิด</div><div id="wfMetricErrors" class="kpi-val mono">0</div></div>
+              <div class="subtle pad-sm"><div class="text-muted">จังหวะลังเล / ย้อนกลับ</div><div id="wfMetricHesitations" class="kpi-val mono">0</div></div>
+              <div class="subtle pad-sm"><div class="text-muted">ความเสี่ยงทิ้งงาน (Abandon)</div><div id="wfMetricAbandon" class="kpi-val mono">12%</div></div>
+              <div class="subtle pad-sm"><div class="text-muted">AI ช่วยกู้สถานการณ์</div><div id="wfMetricSaves" class="kpi-val mono" style="color:var(--success);">0</div></div>
+            </div>
+          </div>
+
+          <div class="card pad stack-sm">
+            <div class="row-between">
+              <h3>บันทึกเหตุการณ์พฤติกรรม (Event Stream)</h3>
+              <button id="btnLogWfDataset" class="btn">+ บันทึกลง Dataset</button>
+            </div>
+            <div id="wfEventLog" class="stack-sm text-xs" style="max-height:260px;overflow-y:auto;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: DATASET STUDIO ==================== -->
+    <section id="tab-dataset" class="hidden stack">
+      <div class="card pad row-between">
+        <div class="row">
+          <div class="seg-group">
+            <button data-dsformat="dpo" class="seg-btn ds-format-btn active">DPO / RLHF Pairs</button>
+            <button data-dsformat="sft" class="seg-btn ds-format-btn">SFT Fine-Tune</button>
+            <button data-dsformat="workflow" class="seg-btn ds-format-btn">Workflow Behavior</button>
+          </div>
+          <button id="btnGenerateBatch" class="btn btn-primary">⚡ สร้างชุดข้อมูลจำลอง +4 เคส</button>
+        </div>
+
+        <div class="row text-xs">
+          <label class="subtle row" style="padding:5px 10px;">
+            <span class="text-muted">คะแนนขั้นต่ำ:</span>
+            <input id="dsMinScore" type="range" min="0" max="95" value="65" style="width:85px;" />
+            <strong id="dsMinScoreVal" class="mono">65</strong>
+          </label>
+          <button id="btnCopyJsonl" class="btn">คัดลอก JSONL</button>
+          <a id="btnExportJsonl" href="/api/datasets/export?fmt=dpo&min_score=65" class="btn btn-primary" style="text-decoration:none;">⬇ ดาวน์โหลด .jsonl</a>
+        </div>
+      </div>
+
+      <div class="grid-12">
+        <div class="col-5 card pad stack">
+          <div class="row-between">
+            <h2>รายการชุดข้อมูลใน SQLite</h2>
+            <span id="dsFilterStats" class="text-xs text-muted mono"></span>
+          </div>
+          <div id="dsSampleList" class="stack-sm scroll-box"></div>
+        </div>
+
+        <div class="col-7 stack">
+          <div class="card pad stack">
+            <div class="row-between" style="border-bottom:1px solid var(--border);padding-bottom:8px;">
+              <h3>ตัวอย่างโครงสร้างข้อมูลสำหรับ Train / Fine-tune</h3>
+              <div id="dsSampleActions" class="row"></div>
+            </div>
+            <div id="dsHumanPreview" class="stack-sm text-xs"></div>
+          </div>
+
+          <div class="card pad stack-sm">
+            <div class="row-between">
+              <h3>Raw JSONL Preview (พร้อมใช้กับ Unsloth / Llama Factory / OpenAI / Gemini)</h3>
+              <span id="dsFormatBadge" class="badge badge-neutral mono"></span>
+            </div>
+            <pre id="dsRawPreview" class="code-box"></pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: BUILDER ==================== -->
+    <section id="tab-builder" class="hidden">
+      <div class="grid-12">
+        <div class="col-6 card pad stack">
+          <div class="row-between">
+            <div>
+              <h2>ปรับแต่งผู้ใช้งานจำลอง (Persona Builder)</h2>
+              <div class="text-xs text-muted">บันทึกถาวรลงฐานข้อมูล SQLite ในเครื่อง</div>
+            </div>
+            <button id="btnNewPersona" class="btn">+ สร้าง Persona ใหม่</button>
+          </div>
+          <div id="personaPillList" class="row"></div>
+
+          <form id="personaForm" class="stack-sm text-xs" style="border-top:1px solid var(--border);padding-top:10px;">
+            <div class="grid-2">
+              <div><label class="text-muted">ชื่อ Persona</label><input id="pName" type="text" class="input" required style="margin-top:4px;" /></div>
+              <div><label class="text-muted">บทบาท</label><input id="pRole" type="text" class="input" required style="margin-top:4px;" /></div>
+            </div>
+            <div><label class="text-muted">เป้าหมายแฝง (Hidden Goal)</label><input id="pHiddenGoal" type="text" class="input" required style="margin-top:4px;" /></div>
+            <div><label class="text-muted">สไตล์การสื่อสาร</label><input id="pStyle" type="text" class="input" required style="margin-top:4px;" /></div>
+            <div class="grid-2">
+              <div class="subtle pad-sm"><div class="row-between"><span>ความอดทน</span><strong id="pPatienceVal" class="mono"></strong></div><input id="pPatience" type="range" min="10" max="95" /></div>
+              <div class="subtle pad-sm"><div class="row-between"><span>ความถนัดระบบ</span><strong id="pTechVal" class="mono"></strong></div><input id="pTech" type="range" min="10" max="95" /></div>
+              <div class="subtle pad-sm"><div class="row-between"><span>ความชัดเจน</span><strong id="pClarityVal" class="mono"></strong></div><input id="pClarity" type="range" min="10" max="95" /></div>
+              <div class="subtle pad-sm"><div class="row-between"><span>ความลังเล/เปลี่ยนใจ</span><strong id="pIndecisionVal" class="mono"></strong></div><input id="pIndecision" type="range" min="5" max="95" /></div>
+            </div>
+            <div class="subtle pad-sm"><div class="row-between"><span>โอกาสพิมพ์ผิด/ทำข้ามขั้นตอน</span><strong id="pErrorRateVal" class="mono"></strong></div><input id="pErrorRate" type="range" min="5" max="90" /></div>
+            <div class="row" style="justify-content:flex-end;">
+              <button type="submit" class="btn btn-primary">บันทึก Persona ลงเครื่อง</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="col-6 card pad stack">
+          <div class="row-between">
+            <div>
+              <h2>ปรับแต่งสถานการณ์และระเบียบ SOP องค์กร</h2>
+              <div class="text-xs text-muted">ปรับกฎให้ตรงกับคู่มือทำงานจริงขององค์กร</div>
+            </div>
+            <button id="btnNewScenario" class="btn">+ สร้างสถานการณ์ใหม่</button>
+          </div>
+          <div id="scenarioPillList" class="row"></div>
+
+          <form id="scenarioForm" class="stack-sm text-xs" style="border-top:1px solid var(--border);padding-top:10px;">
+            <div class="grid-2">
+              <div><label class="text-muted">ชื่อสถานการณ์</label><input id="sTitle" type="text" class="input" required style="margin-top:4px;" /></div>
+              <div><label class="text-muted">แผนก / ขอบเขตงาน</label><input id="sDomain" type="text" class="input" required style="margin-top:4px;" /></div>
+            </div>
+            <div><label class="text-muted">คำอธิบายเหตุการณ์</label><textarea id="sDesc" rows="2" class="input" required style="margin-top:4px;"></textarea></div>
+            <div><label class="text-muted">ประโยคเปิดบทสนทนาของคนจำลอง</label><input id="sOpening" type="text" class="input" required style="margin-top:4px;" /></div>
+            <div><label class="text-muted">กฎ SOP ขององค์กร (1 ข้อต่อบรรทัด)</label><textarea id="sSopRules" rows="4" class="input mono" required style="margin-top:4px;"></textarea></div>
+            <div class="row" style="justify-content:flex-end;">
+              <button type="submit" class="btn btn-primary">บันทึกสถานการณ์ลงเครื่อง</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== LOCAL LLM SETTINGS MODAL ==================== -->
+  <div id="llmModal" class="modal-backdrop hidden">
+    <div class="card pad modal-panel stack">
+      <div class="row-between" style="border-bottom:1px solid var(--border);padding-bottom:10px;">
+        <div>
+          <h2>ตั้งค่า Local LLM (รันบนเครื่องผู้ใช้ 100%)</h2>
+          <div class="text-xs text-muted">เชื่อมต่อ Ollama / LM Studio บนเครื่องนี้ หรือ Intranet LLM ขององค์กร</div>
+        </div>
+        <button id="btnCloseLlmModal" class="btn">✕ ปิด</button>
+      </div>
+
+      <div class="subtle pad-sm stack-sm text-xs">
+        <div class="row-between">
+          <strong>ค้นหา Local LLM ที่กำลังรันอยู่ในเครื่องนี้</strong>
+          <button id="btnScanLocalLlm" class="btn btn-primary">🔍 สแกน Ollama / LM Studio</button>
+        </div>
+        <div id="llmScanResult" class="text-muted">กดปุ่มสแกนเพื่อตรวจหาโมเดลที่ติดตั้งใน Ollama (พอร์ต 11434) หรือ LM Studio (พอร์ต 1234)</div>
+      </div>
+
+      <form id="llmSettingsForm" class="stack-sm text-xs">
+        <div>
+          <label class="text-muted">โหมดเครื่องยนต์ AI (Provider)</label>
+          <select id="setProvider" class="input" style="margin-top:4px;">
+            <option value="offline">Offline Built-in Engine (ไม่ต้องใช้ GPU / ทำงานได้ทันที)</option>
+            <option value="ollama">Ollama Local (http://127.0.0.1:11434 — แนะนำสำหรับ Windows)</option>
+            <option value="lmstudio">LM Studio Local (http://127.0.0.1:1234/v1)</option>
+            <option value="openai_compatible">OpenAI-Compatible Server (vLLM / Intranet องค์กร)</option>
+          </select>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="text-muted">Base URL</label>
+            <input id="setBaseUrl" type="text" class="input mono" placeholder="http://127.0.0.1:11434" style="margin-top:4px;" />
+          </div>
+          <div>
+            <label class="text-muted">ชื่อโมเดล (เช่น qwen2.5:7b, typhoon2, llama3.2)</label>
+            <input id="setModel" type="text" class="input mono" placeholder="qwen2.5:7b" style="margin-top:4px;" />
+          </div>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label class="text-muted">API Key (เว้นว่างได้สำหรับ Ollama/LM Studio)</label>
+            <input id="setApiKey" type="password" class="input mono" placeholder="(ไม่จำเป็นสำหรับ Local)" style="margin-top:4px;" />
+          </div>
+          <div>
+            <label class="text-muted">Temperature (<span id="setTempVal" class="mono">0.6</span>)</label>
+            <input id="setTemp" type="range" min="0" max="1" step="0.1" value="0.6" style="margin-top:10px;" />
+          </div>
+        </div>
+
+        <div id="llmTestBanner" class="hidden subtle pad-sm text-xs"></div>
+
+        <div class="row-between" style="padding-top:6px;">
+          <button id="btnTestLlm" type="button" class="btn">ทดสอบการเชื่อมต่อ</button>
+          <button type="submit" class="btn btn-primary">บันทึกการตั้งค่า</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

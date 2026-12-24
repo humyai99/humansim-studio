@@ -1,0 +1,12 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+data/
+*.db
+*.db-journal
+*.jsonl
+.env
+.DS_Store
+Thumbs.db
