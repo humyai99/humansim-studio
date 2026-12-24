@@ -1250,6 +1250,17 @@
       const v = e.target.value;
       if (v === 'ollama') $('setBaseUrl').value = 'http://127.0.0.1:11434';
       if (v === 'lmstudio') $('setBaseUrl').value = 'http://127.0.0.1:1234/v1';
+      if (v === 'openai_compatible' && $('setBaseUrl').value === 'http://127.0.0.1:11434') {
+        $('setBaseUrl').value = 'http://127.0.0.1:8000/v1';
+      }
+    });
+    $('openaiPresetBar').addEventListener('click', (e) => {
+      const b = e.target.closest('.preset-oai-btn');
+      if (!b) return;
+      $('setProvider').value = 'openai_compatible';
+      $('setBaseUrl').value = b.dataset.url;
+      $('setModel').value = b.dataset.model;
+      showToast(`ตั้งค่า Preset ${b.textContent} แล้ว — กรอก API Key (ถ้ามี) แล้วกดทดสอบได้เลย`);
     });
     $('llmScanResult').addEventListener('click', (e) => {
       const b = e.target.closest('.pick-model-btn');
@@ -1259,10 +1270,17 @@
       $('setModel').value = b.dataset.model;
       showToast(`เลือกโมเดล ${b.dataset.model} แล้ว กดบันทึกเพื่อใช้งาน`);
     });
+    $('llmTestBanner').addEventListener('click', (e) => {
+      const b = e.target.closest('.pick-found-model');
+      if (!b) return;
+      $('setModel').value = b.dataset.model;
+      showToast(`เลือกโมเดล ${b.dataset.model} แล้ว กดบันทึกการตั้งค่าได้เลย`);
+    });
     $('btnTestLlm').addEventListener('click', async () => {
       const banner = $('llmTestBanner');
       banner.classList.remove('hidden');
-      banner.textContent = 'กำลังทดสอบการเชื่อมต่อ...';
+      banner.style.color = 'var(--muted)';
+      banner.textContent = 'กำลังทดสอบการเชื่อมต่อและดึงรายชื่อโมเดล...';
       const res = await api('/api/llm/test', {
         method: 'POST',
         body: JSON.stringify({
@@ -1273,7 +1291,12 @@
         })
       });
       banner.style.color = res.ok ? 'var(--success)' : 'var(--error)';
-      banner.textContent = (res.ok ? '✓ ' : '✕ ') + res.message;
+      const modelChips = Array.isArray(res.models) && res.models.length
+        ? `<div class="row" style="margin-top:6px;">${res.models.slice(0, 12).map(m =>
+            `<button type="button" class="btn pick-found-model" data-model="${escapeHtml(m)}">${escapeHtml(m)}</button>`
+          ).join('')}</div>`
+        : '';
+      banner.innerHTML = `<div>${res.ok ? '✓ ' : '✕ '}${escapeHtml(res.message)}</div>${modelChips}`;
     });
     $('llmSettingsForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1289,7 +1312,7 @@
       });
       updateLlmStatusBadge();
       $('llmModal').classList.add('hidden');
-      showToast('บันทึกการตั้งค่า Local LLM เรียบร้อย');
+      showToast('บันทึกการตั้งค่า LLM เรียบร้อย');
     });
   }
 

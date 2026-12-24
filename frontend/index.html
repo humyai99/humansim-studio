@@ -453,36 +453,44 @@
 
       <div class="subtle pad-sm stack-sm text-xs">
         <div class="row-between">
-          <strong>ค้นหา Local LLM ที่กำลังรันอยู่ในเครื่องนี้</strong>
-          <button id="btnScanLocalLlm" class="btn btn-primary">🔍 สแกน Ollama / LM Studio</button>
+          <strong>ทางลัดตั้งค่า OpenAI-Compatible ยอดนิยม</strong>
+          <button id="btnScanLocalLlm" type="button" class="btn">🔍 สแกน Ollama / LM Studio</button>
         </div>
-        <div id="llmScanResult" class="text-muted">กดปุ่มสแกนเพื่อตรวจหาโมเดลที่ติดตั้งใน Ollama (พอร์ต 11434) หรือ LM Studio (พอร์ต 1234)</div>
+        <div class="row" id="openaiPresetBar">
+          <button type="button" class="btn preset-oai-btn" data-url="http://127.0.0.1:8000/v1" data-model="qwen2.5-7b-instruct">vLLM / LocalAI</button>
+          <button type="button" class="btn preset-oai-btn" data-url="http://127.0.0.1:1234/v1" data-model="local-model">LM Studio</button>
+          <button type="button" class="btn preset-oai-btn" data-url="http://127.0.0.1:11434/v1" data-model="qwen2.5:7b">Ollama (/v1)</button>
+          <button type="button" class="btn preset-oai-btn" data-url="https://api.opentyphoon.ai/v1" data-model="typhoon-v2.1-12b-instruct">Typhoon (ไทย)</button>
+          <button type="button" class="btn preset-oai-btn" data-url="https://openrouter.ai/api/v1" data-model="google/gemini-2.5-flash">OpenRouter</button>
+          <button type="button" class="btn preset-oai-btn" data-url="https://api.openai.com/v1" data-model="gpt-4o-mini">OpenAI</button>
+        </div>
+        <div id="llmScanResult" class="text-muted">คลิกเลือก Preset ด้านบน หรือกรอก Base URL / Model / API Key ของ OpenAI-Compatible เองได้เลย</div>
       </div>
 
       <form id="llmSettingsForm" class="stack-sm text-xs">
         <div>
           <label class="text-muted">โหมดเครื่องยนต์ AI (Provider)</label>
           <select id="setProvider" class="input" style="margin-top:4px;">
-            <option value="offline">Offline Built-in Engine (ไม่ต้องใช้ GPU / ทำงานได้ทันที)</option>
-            <option value="ollama">Ollama Local (http://127.0.0.1:11434 — แนะนำสำหรับ Windows)</option>
+            <option value="openai_compatible">OpenAI-Compatible Server (vLLM / LiteLLM / Typhoon / OpenRouter / OpenAI)</option>
+            <option value="ollama">Ollama Local (http://127.0.0.1:11434)</option>
             <option value="lmstudio">LM Studio Local (http://127.0.0.1:1234/v1)</option>
-            <option value="openai_compatible">OpenAI-Compatible Server (vLLM / Intranet องค์กร)</option>
+            <option value="offline">Offline Built-in Engine (ไม่ต้องใช้ API / ทำงานได้ทันที)</option>
           </select>
         </div>
         <div class="grid-2">
           <div>
-            <label class="text-muted">Base URL</label>
-            <input id="setBaseUrl" type="text" class="input mono" placeholder="http://127.0.0.1:11434" style="margin-top:4px;" />
+            <label class="text-muted">Base URL (รองรับทั้งมีและไม่มี /v1)</label>
+            <input id="setBaseUrl" type="text" class="input mono" placeholder="https://your-endpoint/v1" style="margin-top:4px;" />
           </div>
           <div>
-            <label class="text-muted">ชื่อโมเดล (เช่น qwen2.5:7b, typhoon2, llama3.2)</label>
-            <input id="setModel" type="text" class="input mono" placeholder="qwen2.5:7b" style="margin-top:4px;" />
+            <label class="text-muted">ชื่อโมเดล (Model ID)</label>
+            <input id="setModel" type="text" class="input mono" placeholder="เช่น gpt-4o-mini, qwen2.5:7b" style="margin-top:4px;" />
           </div>
         </div>
         <div class="grid-2">
           <div>
-            <label class="text-muted">API Key (เว้นว่างได้สำหรับ Ollama/LM Studio)</label>
-            <input id="setApiKey" type="password" class="input mono" placeholder="(ไม่จำเป็นสำหรับ Local)" style="margin-top:4px;" />
+            <label class="text-muted">API Key (เว้นว่างได้หาก Intranet ไม่บังคับ)</label>
+            <input id="setApiKey" type="password" class="input mono" placeholder="sk-..." style="margin-top:4px;" />
           </div>
           <div>
             <label class="text-muted">Temperature (<span id="setTempVal" class="mono">0.6</span>)</label>
@@ -490,10 +498,10 @@
           </div>
         </div>
 
-        <div id="llmTestBanner" class="hidden subtle pad-sm text-xs"></div>
+        <div id="llmTestBanner" class="hidden subtle pad-sm text-xs stack-sm"></div>
 
         <div class="row-between" style="padding-top:6px;">
-          <button id="btnTestLlm" type="button" class="btn">ทดสอบการเชื่อมต่อ</button>
+          <button id="btnTestLlm" type="button" class="btn">ทดสอบการเชื่อมต่อ &amp; ดึงรายชื่อโมเดล</button>
           <button type="submit" class="btn btn-primary">บันทึกการตั้งค่า</button>
         </div>
       </form>

@@ -147,6 +147,27 @@ class TestHumanSimLocalAPI(unittest.TestCase):
         self.assertEqual(t_res.status_code, 200)
         self.assertTrue(t_res.json()["ok"])
 
+    def test_openai_compatible_normalization_and_settings(self) -> None:
+        from backend.llm_client import _normalize_openai_base
+
+        self.assertEqual(_normalize_openai_base("http://127.0.0.1:8000"), "http://127.0.0.1:8000/v1")
+        self.assertEqual(_normalize_openai_base("http://127.0.0.1:8000/v1/"), "http://127.0.0.1:8000/v1")
+        self.assertEqual(
+            _normalize_openai_base("https://openrouter.ai/api/v1/chat/completions"),
+            "https://openrouter.ai/api/v1",
+        )
+        upd = self.client.put(
+            "/api/settings",
+            json={
+                "llm_provider": "openai_compatible",
+                "llm_base_url": "http://127.0.0.1:8000/v1",
+                "llm_model": "qwen2.5-7b-instruct",
+            },
+        )
+        self.assertEqual(upd.status_code, 200)
+        self.assertEqual(upd.json()["llm_provider"], "openai_compatible")
+        self.assertEqual(upd.json()["llm_model"], "qwen2.5-7b-instruct")
+
 
 if __name__ == "__main__":
     unittest.main()

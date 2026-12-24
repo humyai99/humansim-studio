@@ -30,8 +30,50 @@ def get_conn() -> sqlite3.Connection:
     return conn
 
 
+def _load_dotenv_into_environ() -> None:
+    """Load key=value pairs from project .env file if present (without overriding existing env)."""
+    env_file = BASE_DIR / ".env"
+    if not env_file.exists():
+        return
+    try:
+        for raw_line in env_file.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            v = v.strip().strip('"').strip("'")
+            if k and k not in os.environ:
+                os.environ[k] = v
+    except Exception:
+        pass
+
+
+def _env_settings_overrides() -> dict[str, Any]:
+    """Read optional OpenAI-compatible / LLM settings from .env or OS environment variables."""
+    _load_dotenv_into_environ()
+    overrides: dict[str, Any] = {}
+    base_url = os.environ.get("HUMANSIM_LLM_BASE_URL") or os.environ.get("OPENAI_BASE_URL")
+    api_key = os.environ.get("HUMANSIM_LLM_API_KEY") or os.environ.get("OPENAI_API_KEY")
+    model = os.environ.get("HUMANSIM_LLM_MODEL") or os.environ.get("OPENAI_MODEL")
+    provider = os.environ.get("HUMANSIM_LLM_PROVIDER")
+
+    if base_url:
+        overrides["llm_base_url"] = base_url.strip()
+    if api_key:
+        overrides["llm_api_key"] = api_key.strip()
+    if model:
+        overrides["llm_model"] = model.strip()
+    if provider:
+        overrides["llm_provider"] = provider.strip()
+    elif base_url or api_key:
+        overrides["llm_provider"] = "openai_compatible"
+    return overrides
+
+
 def init_db() -> None:
     """Create tables if needed and seed starter enterprise data on first run."""
+    env_overrides = _env_settings_overrides()
     with get_conn() as conn:
         conn.executescript(
             """
@@ -83,12 +125,18 @@ def init_db() -> None:
             """
         )
 
-        # Seed settings
+        # Seed default settings, then apply explicit .env / env overrides
         for k, v in DEFAULT_SETTINGS.items():
             conn.execute(
                 "INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)",
                 (k, json.dumps(v, ensure_ascii=False)),
             )
+        for k, v in env_overrides.items():
+            if k in DEFAULT_SETTINGS:
+                conn.execute(
+                    "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                    (k, json.dumps(v, ensure_ascii=False)),
+                )
 
         # Seed personas if empty
         if conn.execute("SELECT COUNT(*) FROM personas").fetchone()[0] == 0:
